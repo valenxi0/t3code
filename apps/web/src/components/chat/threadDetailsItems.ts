@@ -105,6 +105,7 @@ export const THREAD_DETAILS_BLOCKS = [
     group: null,
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
   },
+  { id: "projectTasks", group: null, label: msg("Project tasks") }, // custom: project tasks
 ] as const;
 
 export type ThreadDetailsBlockId = (typeof THREAD_DETAILS_BLOCKS)[number]["id"];

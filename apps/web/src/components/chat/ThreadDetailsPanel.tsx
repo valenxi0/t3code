@@ -19,6 +19,7 @@ import ProjectScriptsControl, { type ProjectScriptActionResult } from "../Projec
 import { T } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
+import { ProjectTasksSection } from "~/custom/project-tasks/ProjectTasksSection"; // custom: project tasks
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
@@ -321,6 +322,17 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
+          // custom: project tasks
+          projectTasks:
+            density !== "essential" && props.projectId ? (
+              <ProjectTasksSection
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+                projectId={props.projectId}
+                composerDraftTarget={props.composerDraftTarget}
+                onComposerFocusRequest={props.onComposerFocusRequest}
+              />
+            ) : null,
         };
         return (
           <>
