@@ -1,3 +1,15 @@
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -12,17 +24,23 @@ import { useGT } from "gt-react";
 import {
   ArchiveIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   CircleHelpIcon,
   CopyIcon,
   FileTextIcon,
+  FolderInputIcon,
+  FolderPlusIcon,
   GitBranchIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
   SendIcon,
   SquareArrowOutUpRightIcon,
+  XIcon,
 } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import * as Schema from "effect/Schema";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { useComposerDraftStore, type ComposerThreadTarget } from "~/composerDraftStore";
 import { ThreadDetailsControl } from "~/components/chat/ThreadDetailsControl";
@@ -39,11 +57,15 @@ import {
   MenuItemLabel,
   MenuPopup,
   MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
 import { toastManager } from "~/components/ui/toast";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useProject, useServerConfigs, useThreadShell } from "~/state/entities";
@@ -53,7 +75,8 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 
-import { projectTasksQuery } from "./projectTasksQuery";
+import { projectTasksQuery, type ProjectTasksData } from "./projectTasksQuery";
+import { orderSections, SECTIONS_FILE, serializeSections } from "./sections";
 import { PROJECT_TASKS_TEXT_CLASS } from "./styles";
 import {
   checkTaskPrompt,
@@ -67,6 +90,10 @@ import {
 } from "./taskFile";
 
 export const PROJECT_TASKS_LIST_ATTRIBUTE = "data-thread-project-tasks-list";
+
+const NO_DATA: ProjectTasksData = { tasks: [], sections: [] };
+const NO_COLLAPSED: ReadonlyArray<string> = [];
+const COLLAPSED_SCHEMA = Schema.Array(Schema.String);
 
 const STATUS_RANK: Record<TaskStatus, number> = {
   in_progress: 0,
@@ -149,6 +176,7 @@ interface TaskActions {
   readonly openBrief: (task: ProjectTask) => void;
   readonly openThread: (task: ProjectTask) => void;
   readonly archive: (task: ProjectTask) => void;
+  readonly move: (task: ProjectTask, section: string) => void;
   readonly prUrl: (task: ProjectTask) => string | null;
 }
 
@@ -158,9 +186,12 @@ function TaskRow(props: {
   readonly open: boolean;
   readonly onToggle: () => void;
   readonly actions: TaskActions;
+  readonly sections: ReadonlyArray<string>;
 }) {
   const gt = useGT();
   const { task, actions } = props;
+  // The whole row drags; the 6px threshold keeps clicks on its buttons working.
+  const drag = useDraggable({ id: task.path });
   const shell = useThreadShell(
     task.threadId ? scopeThreadRef(props.environmentId, task.threadId as ThreadId) : null,
   );
@@ -181,7 +212,15 @@ function TaskRow(props: {
   const hasThread = task.threadId !== null && shell !== null;
 
   return (
-    <li className={cn("rounded-lg", props.open && "bg-black/[0.035] dark:bg-white/[0.06]")}>
+    <li
+      ref={drag.setNodeRef}
+      {...drag.listeners}
+      className={cn(
+        "rounded-lg",
+        props.open && "bg-black/[0.035] dark:bg-white/[0.06]",
+        drag.isDragging && "opacity-40",
+      )}
+    >
       <div className="flex min-w-0 items-start gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-black/[0.035] dark:hover:bg-white/[0.06]">
         <button
           type="button"
@@ -337,6 +376,26 @@ function TaskRow(props: {
                     <MenuSeparator />
                   </>
                 ) : null}
+                {props.sections.length > 0 ? (
+                  <MenuSub>
+                    <MenuSubTrigger>
+                      <FolderInputIcon aria-hidden />
+                      {gt`Move to section`}
+                    </MenuSubTrigger>
+                    <MenuSubPopup className="max-w-56">
+                      {[...props.sections, ""]
+                        .filter((section) => section !== (task.phase ?? ""))
+                        .map((section) => (
+                          <MenuItem
+                            key={section || "none"}
+                            onClick={() => actions.move(task, section)}
+                          >
+                            <span className="min-w-0 truncate">{section || gt`No section`}</span>
+                          </MenuItem>
+                        ))}
+                    </MenuSubPopup>
+                  </MenuSub>
+                ) : null}
                 <MenuItem onClick={() => actions.copy(task)}>
                   <CopyIcon aria-hidden />
                   <MenuItemLabel>{gt`Copy task with context`}</MenuItemLabel>
@@ -368,6 +427,111 @@ function TaskRow(props: {
   );
 }
 
+/** One-line input for a task or section name. Enter saves, Escape or leaving it empty cancels. */
+function NameInput(props: {
+  readonly label: string;
+  readonly icon: ReactNode;
+  readonly autoFocus?: boolean;
+  readonly onSubmit: (text: string) => Promise<boolean>;
+  readonly onCancel?: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      const text = value.trim();
+      if (text) void props.onSubmit(text).then((saved) => saved && setValue(""));
+    }
+    if (event.key === "Escape") {
+      setValue("");
+      props.onCancel?.();
+    }
+  };
+  return (
+    <label className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-muted-foreground focus-within:bg-black/[0.035] dark:focus-within:bg-white/[0.06]">
+      {props.icon}
+      <input
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={onKeyDown}
+        onBlur={() => !value.trim() && props.onCancel?.()}
+        placeholder={props.label}
+        aria-label={props.label}
+        autoFocus={props.autoFocus}
+        className={cn(
+          "min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
+          PROJECT_TASKS_TEXT_CLASS,
+        )}
+      />
+    </label>
+  );
+}
+
+function SectionGroup(props: {
+  readonly section: string;
+  readonly label: string;
+  readonly openCount: number;
+  readonly showHeader: boolean;
+  readonly collapsed: boolean;
+  readonly onToggle: () => void;
+  readonly onAdd: () => void;
+  readonly onRemove: (() => void) | null;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const drop = useDroppable({ id: `section:${props.section}`, data: { section: props.section } });
+  return (
+    <div
+      ref={drop.setNodeRef}
+      className={cn("rounded-lg pb-1", drop.isOver && "bg-black/[0.035] dark:bg-white/[0.06]")}
+    >
+      {props.showHeader ? (
+        <div className="group/section flex min-w-0 items-center pr-1">
+          <button
+            type="button"
+            aria-expanded={!props.collapsed}
+            onClick={props.onToggle}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-sm px-2.5 pt-1 pb-0.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          >
+            <ChevronRightIcon
+              className={cn(
+                "size-3 shrink-0 transition-transform motion-reduce:transition-none",
+                !props.collapsed && "rotate-90",
+              )}
+              aria-hidden
+            />
+            <span className="truncate">{props.label}</span>
+            <span className="shrink-0 tabular-nums">{` · ${gt`${{ count: props.openCount }} open`}`}</span>
+          </button>
+          <span className="flex opacity-0 group-hover/section:opacity-100 focus-within:opacity-100">
+            <ThreadDetailsControl
+              size="icon-xs"
+              variant="ghost"
+              part="icon"
+              aria-label={gt`Add task to ${{ section: props.label }}`}
+              onClick={props.onAdd}
+            >
+              <PlusIcon className="size-3.5" aria-hidden />
+            </ThreadDetailsControl>
+            {props.onRemove ? (
+              <ThreadDetailsControl
+                size="icon-xs"
+                variant="ghost"
+                part="icon"
+                aria-label={gt`Remove empty section ${{ section: props.label }}`}
+                onClick={props.onRemove}
+              >
+                <XIcon className="size-3.5" aria-hidden />
+              </ThreadDetailsControl>
+            ) : null}
+          </span>
+        </div>
+      ) : null}
+      {props.collapsed ? null : props.children}
+    </div>
+  );
+}
+
 export function ProjectTasksSection(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -392,7 +556,15 @@ export function ProjectTasksSection(props: {
   const handleNewThread = useNewThreadHandler();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const [draftTitle, setDraftTitle] = useState("");
+  const [addingIn, setAddingIn] = useState<string | null>(null);
+  const [addingSection, setAddingSection] = useState(false);
+  const [dragging, setDragging] = useState<ProjectTask | null>(null);
+  const [collapsed, setCollapsed] = useLocalStorage(
+    `t3code:custom:project-tasks:collapsed:${root ?? ""}`,
+    NO_COLLAPSED,
+    COLLAPSED_SCHEMA,
+  );
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const refresh = query.refresh;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reloads the task files when the window regains focus, since agents edit them outside this client
@@ -405,16 +577,18 @@ export function ProjectTasksSection(props: {
 
   if (root === null || project === null) return null;
 
-  const tasks = (query.data ?? []).filter((task) => task.status !== "archived");
+  const data = query.data ?? NO_DATA;
+  const tasks = data.tasks.filter((task) => task.status !== "archived");
+  const sections = orderSections(
+    data.sections,
+    tasks.map((task) => task.phase),
+  );
   const doneCount = tasks.filter((task) => task.status === "done").length;
   const shown = tasks
     .filter((task) => showDone || task.status !== "done")
     .toSorted(
       (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.title.localeCompare(b.title),
     );
-  const phases = [...new Set(shown.map((task) => task.phase ?? ""))].toSorted((a, b) =>
-    a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, undefined, { numeric: true }),
-  );
   const briefPath = (task: ProjectTask) => resolveWorkspaceFilePath(task.path, root);
   const prUrl = (task: ProjectTask) => {
     const identity = project.repositoryIdentity;
@@ -513,30 +687,62 @@ export function ProjectTasksSection(props: {
       setOpenPath(null);
       void update(task, { status: "archived" });
     },
+    move: (task, section) => {
+      if ((task.phase ?? "") === section) return;
+      void update(task, { phase: section || null });
+    },
   };
 
-  const addTask = async () => {
-    const title = draftTitle.trim();
-    if (!title) return;
-    const phase = shown.find((task) => task.status !== "done")?.phase ?? null;
+  const addTask = async (title: string, phase: string | null) => {
     const file = newTaskFile(
       title,
       phase,
-      new Set((query.data ?? []).map((task) => task.slug)),
+      new Set(data.tasks.map((task) => task.slug)),
       new Date().toISOString(),
     );
-    if (await save(file.relativePath, file.contents)) {
-      setDraftTitle("");
-      setOpenPath(file.relativePath);
-    }
+    const saved = await save(file.relativePath, file.contents);
+    if (saved) setOpenPath(file.relativePath);
+    return saved;
   };
-  const onAddKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      void addTask();
+  const addSection = async (name: string) => {
+    if (sections.includes(name)) {
+      setAddingSection(false);
+      return true;
     }
-    if (event.key === "Escape") setDraftTitle("");
+    const saved = await save(SECTIONS_FILE, serializeSections([...sections, name]));
+    if (saved) setAddingSection(false);
+    return saved;
   };
+  const removeSection = (name: string) => {
+    void save(SECTIONS_FILE, serializeSections(sections.filter((section) => section !== name)));
+  };
+  const toggleCollapsed = (section: string) =>
+    setCollapsed((list) =>
+      list.includes(section) ? list.filter((item) => item !== section) : [...list, section],
+    );
+  const startAddingIn = (section: string) => {
+    if (collapsed.includes(section)) toggleCollapsed(section);
+    setAddingIn(section);
+  };
+
+  const onDragStart = ({ active }: DragStartEvent) =>
+    setDragging(tasks.find((task) => task.path === active.id) ?? null);
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragging(null);
+    const task = tasks.find((item) => item.path === active.id);
+    const section: unknown = over?.data.current?.section;
+    if (task && typeof section === "string") actions.move(task, section);
+  };
+
+  const hasSections = sections.length > 0;
+  // Unsectioned tasks come last. With sections, that group gets a header and stays visible
+  // while dragging so a task can be moved out of every section.
+  const groups = [...sections, ""].filter(
+    (section) =>
+      section !== "" ||
+      shown.some((task) => !task.phase) ||
+      (hasSections && (dragging !== null || addingIn === "")),
+  );
 
   return (
     <ThreadDetailsSection
@@ -561,6 +767,16 @@ export function ProjectTasksSection(props: {
             size="icon-xs"
             variant="ghost"
             part="icon"
+            aria-label={gt`New section`}
+            aria-pressed={addingSection}
+            onClick={() => setAddingSection(true)}
+          >
+            <FolderPlusIcon className="size-3.5" aria-hidden />
+          </ThreadDetailsControl>
+          <ThreadDetailsControl
+            size="icon-xs"
+            variant="ghost"
+            part="icon"
             aria-label={gt`Reload tasks`}
             onClick={refresh}
           >
@@ -573,37 +789,78 @@ export function ProjectTasksSection(props: {
       }
     >
       <div>
-        {shown.length > 0 ? (
-          <div {...{ [PROJECT_TASKS_LIST_ATTRIBUTE]: "" }} className="max-h-96 overflow-y-auto">
-            {phases.map((phase) => {
-              const items = shown.filter((task) => (task.phase ?? "") === phase);
-              const open = items.filter((task) => task.status !== "done").length;
-              return (
-                <div key={phase || "none"} className="pb-1">
-                  {phase ? (
-                    <div className="px-2.5 pt-1 pb-0.5 text-xs text-muted-foreground">
-                      {phase}
-                      <span className="tabular-nums">{` · ${gt`${{ count: open }} open`}`}</span>
-                    </div>
-                  ) : null}
-                  <ul>
-                    {items.map((task) => (
-                      <TaskRow
-                        key={task.path}
-                        task={task}
-                        environmentId={props.environmentId}
-                        open={openPath === task.path}
-                        onToggle={() =>
-                          setOpenPath((current) => (current === task.path ? null : task.path))
-                        }
-                        actions={actions}
+        {shown.length > 0 || hasSections ? (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={pointerWithin}
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            onDragCancel={() => setDragging(null)}
+          >
+            <div {...{ [PROJECT_TASKS_LIST_ATTRIBUTE]: "" }} className="max-h-96 overflow-y-auto">
+              {groups.map((section) => {
+                const items = shown.filter((task) => (task.phase ?? "") === section);
+                const inSection = tasks.filter((task) => (task.phase ?? "") === section);
+                return (
+                  <SectionGroup
+                    key={section || "none"}
+                    section={section}
+                    label={section || gt`No section`}
+                    openCount={inSection.filter((task) => task.status !== "done").length}
+                    showHeader={hasSections}
+                    collapsed={hasSections && collapsed.includes(section)}
+                    onToggle={() => toggleCollapsed(section)}
+                    onAdd={() => startAddingIn(section)}
+                    onRemove={
+                      section !== "" &&
+                      inSection.length === 0 &&
+                      data.tasks.every((task) => task.phase !== section)
+                        ? () => removeSection(section)
+                        : null
+                    }
+                  >
+                    <ul>
+                      {items.map((task) => (
+                        <TaskRow
+                          key={task.path}
+                          task={task}
+                          environmentId={props.environmentId}
+                          open={openPath === task.path}
+                          onToggle={() =>
+                            setOpenPath((current) => (current === task.path ? null : task.path))
+                          }
+                          actions={actions}
+                          sections={sections}
+                        />
+                      ))}
+                    </ul>
+                    {addingIn === section ? (
+                      <NameInput
+                        autoFocus
+                        label={gt`Add task`}
+                        icon={<PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />}
+                        onSubmit={(title) => addTask(title, section || null)}
+                        onCancel={() => setAddingIn(null)}
                       />
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
+                    ) : null}
+                  </SectionGroup>
+                );
+              })}
+            </div>
+            {createPortal(
+              <DragOverlay dropAnimation={null}>
+                {dragging ? (
+                  <div className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border bg-popover px-2.5 py-1.5 shadow-md">
+                    <StatusDot status={dragging.status} />
+                    <span className={cn("truncate text-foreground", PROJECT_TASKS_TEXT_CLASS)}>
+                      {dragging.title}
+                    </span>
+                  </div>
+                ) : null}
+              </DragOverlay>,
+              document.body,
+            )}
+          </DndContext>
         ) : query.isPending && query.data === null ? null : (
           <p className="px-2.5 pb-1 text-xs leading-relaxed text-muted-foreground">
             {tasks.length > 0
@@ -611,20 +868,22 @@ export function ProjectTasksSection(props: {
               : gt`No tasks yet. Add one below, or ask an agent to break the next goal into tasks.`}
           </p>
         )}
-        <label className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-muted-foreground focus-within:bg-black/[0.035] dark:focus-within:bg-white/[0.06]">
-          <PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-          <input
-            value={draftTitle}
-            onChange={(event) => setDraftTitle(event.target.value)}
-            onKeyDown={onAddKeyDown}
-            placeholder={gt`Add task`}
-            aria-label={gt`Add task`}
-            className={cn(
-              "min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
-              PROJECT_TASKS_TEXT_CLASS,
-            )}
+        {addingSection ? (
+          <NameInput
+            autoFocus
+            label={gt`Section name`}
+            icon={<FolderPlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />}
+            onSubmit={addSection}
+            onCancel={() => setAddingSection(false)}
           />
-        </label>
+        ) : null}
+        <NameInput
+          label={gt`Add task`}
+          icon={<PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />}
+          onSubmit={(title) =>
+            addTask(title, shown.find((task) => task.status !== "done")?.phase ?? null)
+          }
+        />
       </div>
     </ThreadDetailsSection>
   );
