@@ -32,6 +32,7 @@ import {
   FolderInputIcon,
   FolderPlusIcon,
   GitBranchIcon,
+  LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlayIcon,
@@ -198,9 +199,12 @@ interface TaskActions {
   readonly openBrief: (task: ProjectTask) => void;
   readonly openThread: (task: ProjectTask) => void;
   readonly archive: (task: ProjectTask) => void;
+  /** Links the task to the thread this card belongs to, marking a to-do task in progress. */
+  readonly link: ((task: ProjectTask) => void) | null;
   readonly move: (task: ProjectTask, section: string) => void;
   readonly shift: (task: ProjectTask, step: -1 | 1) => void;
   readonly prUrl: (task: ProjectTask) => string | null;
+  readonly currentThreadId: string;
 }
 
 function TaskRow(props: {
@@ -437,6 +441,12 @@ function TaskRow(props: {
                   <CopyIcon aria-hidden />
                   <MenuItemLabel>{gt`Copy task with context`}</MenuItemLabel>
                 </MenuItem>
+                {actions.link && task.threadId !== actions.currentThreadId && startable ? (
+                  <MenuItem onClick={() => actions.link?.(task)}>
+                    <LinkIcon aria-hidden />
+                    <MenuItemLabel>{gt`Link to this thread`}</MenuItemLabel>
+                  </MenuItem>
+                ) : null}
                 <MenuItem onClick={() => actions.openBrief(task)}>
                   <FileTextIcon aria-hidden />
                   <MenuItemLabel>{gt`Open brief`}</MenuItemLabel>
@@ -781,6 +791,12 @@ export function ProjectTasksSection(props: {
         ),
       });
     },
+    currentThreadId: props.threadId,
+    link: (task) =>
+      void update(task, {
+        thread: props.threadId,
+        ...(task.status === "todo" ? { status: "in_progress" } : {}),
+      }),
     archive: (task) => {
       setOpenPath(null);
       void update(task, { status: "archived" });
