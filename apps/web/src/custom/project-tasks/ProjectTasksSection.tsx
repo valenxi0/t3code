@@ -14,13 +14,11 @@ import {
 } from "@dnd-kit/core";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
@@ -44,7 +42,7 @@ import {
   XIcon,
 } from "lucide-react";
 import * as Schema from "effect/Schema";
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useComposerDraftStore, type ComposerThreadTarget } from "~/composerDraftStore";
@@ -68,14 +66,12 @@ import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { useProject, useServerConfigs, useThreadShell } from "~/state/entities";
+import { useThreadShell } from "~/state/entities";
 import { projectEnvironment } from "~/state/projects";
-import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 
-import { projectTasksQuery, type ProjectTasksData } from "./projectTasksQuery";
 import {
   moveItem,
   orderSections,
@@ -85,24 +81,23 @@ import {
   type TasksLayout,
 } from "./sections";
 import { PROJECT_TASKS_TEXT_CLASS } from "./styles";
+import { useProjectTasks } from "./useProjectTasks";
 import {
   checkTaskPrompt,
   newTaskFile,
   serializeTask,
   startTaskPrompt,
   TASK_STATUSES,
-  taskContextText,
   type ProjectTask,
   type TaskStatus,
 } from "./taskFile";
 
 export const PROJECT_TASKS_LIST_ATTRIBUTE = "data-thread-project-tasks-list";
 
-const NO_DATA: ProjectTasksData = { tasks: [], sections: [], order: [] };
 const NO_COLLAPSED: ReadonlyArray<string> = [];
 const COLLAPSED_SCHEMA = Schema.Array(Schema.String);
 
-function StatusDot({ status }: { readonly status: TaskStatus }) {
+export function StatusDot({ status }: { readonly status: TaskStatus }) {
   const done = status === "done" || status === "archived";
   return (
     <svg
@@ -139,7 +134,7 @@ function StatusDot({ status }: { readonly status: TaskStatus }) {
   );
 }
 
-function WorkingSpinner() {
+export function WorkingSpinner() {
   return (
     <svg
       aria-hidden
@@ -649,17 +644,8 @@ export function ProjectTasksSection(props: {
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
-  const serverConfig = useServerConfigs().get(props.environmentId);
-  const root =
-    project !== null &&
-    serverConfig !== undefined &&
-    !isScratchProject(project, serverConfig.scratchWorkspaceRoot)
-      ? project.workspaceRoot
-      : null;
-  const query = useEnvironmentQuery(
-    root ? projectTasksQuery({ environmentId: props.environmentId, input: { cwd: root } }) : null,
-  );
+  const { project, root, data, loading, pending, refresh, briefPath, prUrl, contextText } =
+    useProjectTasks(props.environmentId, props.projectId);
   const writeProjectFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const handleNewThread = useNewThreadHandler();
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -675,19 +661,9 @@ export function ProjectTasksSection(props: {
     COLLAPSED_SCHEMA,
   );
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-  const refresh = query.refresh;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reloads the task files when the window regains focus, since agents edit them outside this client
-  useEffect(() => {
-    if (root === null) return;
-    const onFocus = () => refresh();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [root, refresh]);
 
   if (root === null || project === null) return null;
 
-  const data = query.data ?? NO_DATA;
   const tasks = data.tasks.filter((task) => task.status !== "archived");
   const sections = orderSections(
     data.sections,
@@ -697,19 +673,6 @@ export function ProjectTasksSection(props: {
   const ordered = sortTasks(tasks, data.order);
   const shown = ordered.filter((task) => showDone || task.status !== "done");
   const sectionOf = (task: ProjectTask) => task.phase ?? "";
-  const briefPath = (task: ProjectTask) => resolveWorkspaceFilePath(task.path, root);
-  const prUrl = (task: ProjectTask) => {
-    const identity = project.repositoryIdentity;
-    return task.pr !== null && identity?.provider === "github" && identity.owner && identity.name
-      ? `https://github.com/${identity.owner}/${identity.name}/pull/${task.pr}`
-      : null;
-  };
-  const contextText = (task: ProjectTask) =>
-    taskContextText(task, {
-      projectName: project.title,
-      briefPath: briefPath(task),
-      prUrl: prUrl(task),
-    });
 
   const save = async (relativePath: string, contents: string) => {
     const result = await writeProjectFile({
@@ -978,10 +941,7 @@ export function ProjectTasksSection(props: {
             aria-label={gt`Reload tasks`}
             onClick={refresh}
           >
-            <RefreshCwIcon
-              className={cn("size-3.5", query.isPending && "animate-spin")}
-              aria-hidden
-            />
+            <RefreshCwIcon className={cn("size-3.5", pending && "animate-spin")} aria-hidden />
           </ThreadDetailsControl>
         </>
       }
@@ -1080,7 +1040,7 @@ export function ProjectTasksSection(props: {
               document.body,
             )}
           </DndContext>
-        ) : query.isPending && query.data === null ? null : (
+        ) : loading ? null : (
           <p className="px-2.5 pb-1 text-xs leading-relaxed text-muted-foreground">
             {tasks.length > 0
               ? gt`Everything is done. Add the next task below.`
