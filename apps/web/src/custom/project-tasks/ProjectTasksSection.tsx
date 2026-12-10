@@ -27,7 +27,6 @@ import {
   ArchiveIcon,
   ArrowDownIcon,
   ArrowUpIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
   CircleHelpIcon,
   CopyIcon,
@@ -51,12 +50,7 @@ import { createPortal } from "react-dom";
 import { useComposerDraftStore, type ComposerThreadTarget } from "~/composerDraftStore";
 import { ThreadDetailsControl } from "~/components/chat/ThreadDetailsControl";
 import { ThreadDetailsSection } from "~/components/chat/ThreadDetailsSection";
-import {
-  THREAD_DETAILS_PANEL_ICON_CLASS,
-  THREAD_DETAILS_PANEL_LABEL_CLASS,
-  THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
-  THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
-} from "~/components/chat/threadDetailsPanelStyles";
+import { THREAD_DETAILS_PANEL_ICON_CLASS } from "~/components/chat/threadDetailsPanelStyles";
 import {
   Menu,
   MenuItem,
@@ -249,6 +243,7 @@ function TaskRow(props: {
   const prUrl = actions.prUrl(task);
   const startable = task.status !== "done" && task.status !== "archived";
   const hasThread = task.threadId !== null && shell !== null;
+  const resumable = hasThread && task.status === "in_progress";
 
   return (
     <li
@@ -345,57 +340,47 @@ function TaskRow(props: {
               )
             ) : null}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 pt-0.5">
+            {startable || hasThread ? (
+              <ThreadDetailsControl
+                size="xs"
+                variant="ghost"
+                part="meta"
+                tone="primary"
+                onClick={() =>
+                  resumable ? actions.openThread(task) : actions.start(task, "local")
+                }
+              >
+                {resumable ? (
+                  <SquareArrowOutUpRightIcon className="size-3.5" aria-hidden />
+                ) : (
+                  <PlayIcon className="size-3.5" aria-hidden />
+                )}
+                {resumable ? gt`Open thread` : gt`Start task`}
+              </ThreadDetailsControl>
+            ) : null}
+            <ThreadDetailsControl
+              size="icon-xs"
+              variant="ghost"
+              part="icon"
+              aria-label={gt`Copy task with context`}
+              onClick={() => actions.copy(task)}
+            >
+              <CopyIcon className="size-3.5" aria-hidden />
+            </ThreadDetailsControl>
             <Menu>
-              {startable || hasThread ? (
-                <div role="group" className={cn(THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS, "w-auto")}>
+              <MenuTrigger
+                render={
                   <ThreadDetailsControl
-                    size="xs"
+                    size="icon-xs"
                     variant="ghost"
-                    part="primary"
-                    tone="primary"
-                    onClick={() =>
-                      hasThread && task.status === "in_progress"
-                        ? actions.openThread(task)
-                        : actions.start(task, "local")
-                    }
-                  >
-                    {hasThread && task.status === "in_progress" ? (
-                      <SquareArrowOutUpRightIcon
-                        className={THREAD_DETAILS_PANEL_ICON_CLASS}
-                        aria-hidden
-                      />
-                    ) : (
-                      <PlayIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-                    )}
-                    <span className={cn("truncate", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                      {hasThread && task.status === "in_progress"
-                        ? gt`Open thread`
-                        : gt`Start task`}
-                    </span>
-                  </ThreadDetailsControl>
-                  <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-                  <MenuTrigger
-                    render={
-                      <ThreadDetailsControl
-                        size="xs"
-                        variant="ghost"
-                        part="secondary"
-                        aria-label={gt`More task actions`}
-                      />
-                    }
-                  >
-                    <ChevronDownIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-                  </MenuTrigger>
-                </div>
-              ) : (
-                <MenuTrigger
-                  render={<ThreadDetailsControl size="xs" variant="ghost" part="meta" />}
-                >
-                  {gt`Actions`}
-                  <ChevronDownIcon className="size-3.5" aria-hidden />
-                </MenuTrigger>
-              )}
+                    part="icon"
+                    aria-label={gt`More task actions`}
+                  />
+                }
+              >
+                <MoreHorizontalIcon className="size-3.5" aria-hidden />
+              </MenuTrigger>
               <MenuPopup align="start" className="min-w-56">
                 {startable ? (
                   <>
@@ -450,6 +435,9 @@ function TaskRow(props: {
                     </MenuSubPopup>
                   </MenuSub>
                 ) : null}
+                {props.first && props.last && props.sections.length === 0 ? null : (
+                  <MenuSeparator />
+                )}
                 <MenuItem onClick={() => actions.copy(task)}>
                   <CopyIcon aria-hidden />
                   <MenuItemLabel>{gt`Copy task with context`}</MenuItemLabel>
@@ -465,15 +453,6 @@ function TaskRow(props: {
                 </MenuItem>
               </MenuPopup>
             </Menu>
-            <ThreadDetailsControl
-              size="icon-xs"
-              variant="ghost"
-              part="icon"
-              aria-label={gt`Copy task with context`}
-              onClick={() => actions.copy(task)}
-            >
-              <CopyIcon className="size-3.5" aria-hidden />
-            </ThreadDetailsControl>
           </div>
         </div>
       ) : null}
