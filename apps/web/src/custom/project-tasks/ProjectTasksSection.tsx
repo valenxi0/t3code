@@ -66,7 +66,7 @@ import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { useThreadShell } from "~/state/entities";
+import { useQuietThreadShells, useThreadShell } from "~/state/entities";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
@@ -502,6 +502,7 @@ function SectionGroup(props: {
   readonly section: string;
   readonly label: string;
   readonly openCount: number;
+  readonly runningCount: number;
   readonly showHeader: boolean;
   readonly collapsed: boolean;
   readonly renaming: boolean;
@@ -569,6 +570,13 @@ function SectionGroup(props: {
               />
               <span className="truncate">{props.label}</span>
               <span className="shrink-0 tabular-nums">{` · ${gt`${{ count: props.openCount }} open`}`}</span>
+              {props.runningCount > 0 ? (
+                <span className="flex shrink-0 items-center gap-1 tabular-nums">
+                  <span aria-hidden>·</span>
+                  <WorkingSpinner />
+                  <span className="text-info">{gt`${{ count: props.runningCount }} running`}</span>
+                </span>
+              ) : null}
             </button>
           )}
           {props.renaming ? null : (
@@ -660,6 +668,8 @@ export function ProjectTasksSection(props: {
     NO_COLLAPSED,
     COLLAPSED_SCHEMA,
   );
+  // Quiet shells change when a run starts or stops, not on every streamed token.
+  const shells = useQuietThreadShells();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   if (root === null || project === null) return null;
@@ -673,6 +683,15 @@ export function ProjectTasksSection(props: {
   const ordered = sortTasks(tasks, data.order);
   const shown = ordered.filter((task) => showDone || task.status !== "done");
   const sectionOf = (task: ProjectTask) => task.phase ?? "";
+  const workingThreads = new Set(
+    shells
+      .filter(
+        (shell) =>
+          shell.environmentId === props.environmentId &&
+          (shell.remoteWorking === true || threadRuntimeIsActive(shell.runtime)),
+      )
+      .map((shell) => shell.id as string),
+  );
 
   const save = async (relativePath: string, contents: string) => {
     const result = await writeProjectFile({
@@ -967,6 +986,14 @@ export function ProjectTasksSection(props: {
                     section={section}
                     label={section || gt`No section`}
                     openCount={inSection.filter((task) => task.status !== "done").length}
+                    runningCount={
+                      inSection.filter(
+                        (task) =>
+                          task.status === "in_progress" &&
+                          task.threadId !== null &&
+                          workingThreads.has(task.threadId),
+                      ).length
+                    }
                     showHeader={hasSections}
                     collapsed={hasSections && collapsed.includes(section)}
                     renaming={renaming !== null && renaming === section}
