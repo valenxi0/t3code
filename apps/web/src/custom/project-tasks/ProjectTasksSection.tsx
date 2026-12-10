@@ -515,7 +515,9 @@ function SectionGroup(props: {
   readonly onRenameSubmit: (name: string) => Promise<boolean>;
   readonly onRenameCancel: () => void;
   readonly onShift: (step: -1 | 1) => void;
-  readonly onRemove: (() => void) | null;
+  /** "remove" for an empty section, "archive" when every task in it is done. */
+  readonly removal: "remove" | "archive" | null;
+  readonly onRemove: () => void;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -621,12 +623,18 @@ function SectionGroup(props: {
                         <MenuItemLabel>{gt`Move section down`}</MenuItemLabel>
                       </MenuItem>
                     )}
-                    {props.onRemove ? (
+                    {props.removal ? (
                       <>
                         <MenuSeparator />
                         <MenuItem variant="destructive" onClick={props.onRemove}>
-                          <XIcon aria-hidden />
-                          <MenuItemLabel>{gt`Remove empty section`}</MenuItemLabel>
+                          {props.removal === "archive" ? (
+                            <ArchiveIcon aria-hidden />
+                          ) : (
+                            <XIcon aria-hidden />
+                          )}
+                          <MenuItemLabel>
+                            {props.removal === "archive" ? gt`Archive section` : gt`Remove section`}
+                          </MenuItemLabel>
                         </MenuItem>
                       </>
                     ) : null}
@@ -829,6 +837,15 @@ export function ProjectTasksSection(props: {
   const removeSection = (name: string) => {
     void saveLayout({ sections: sections.filter((section) => section !== name) });
   };
+  /** Archives a finished section's tasks, then drops the section. The briefs stay on disk. */
+  const archiveSection = async (name: string) => {
+    await Promise.all(
+      tasks
+        .filter((task) => task.phase === name)
+        .map((task) => update(task, { status: "archived" })),
+    );
+    removeSection(name);
+  };
   const moveSection = (name: string, target: string, after: boolean) => {
     if (name !== target) void saveLayout({ sections: moveItem(sections, name, target, after) });
   };
@@ -917,11 +934,16 @@ export function ProjectTasksSection(props: {
   const hasSections = sections.length > 0;
   // Unsectioned tasks come last. With sections, that group gets a header and stays visible
   // while dragging so a task can be moved out of every section.
-  const groups = [...sections, ""].filter(
-    (section) =>
-      section !== "" ||
-      shown.some((task) => !task.phase) ||
-      (hasSections && (dragging?.kind === "task" || addingIn === "")),
+  // A finished section (every task done) hides with the done tasks.
+  const finished = (section: string) => {
+    const inSection = tasks.filter((task) => sectionOf(task) === section);
+    return inSection.length > 0 && inSection.every((task) => task.status === "done");
+  };
+  const groups = [...sections, ""].filter((section) =>
+    section !== ""
+      ? showDone || !finished(section) || dragging?.kind === "task"
+      : shown.some((task) => !task.phase) ||
+        (hasSections && (dragging?.kind === "task" || addingIn === "")),
   );
 
   return (
@@ -1009,12 +1031,17 @@ export function ProjectTasksSection(props: {
                       const neighbor = sections[index + step];
                       if (neighbor !== undefined) moveSection(section, neighbor, step > 0);
                     }}
-                    onRemove={
-                      section !== "" &&
-                      inSection.length === 0 &&
-                      data.tasks.every((task) => task.phase !== section)
-                        ? () => removeSection(section)
-                        : null
+                    removal={
+                      section === ""
+                        ? null
+                        : inSection.length === 0
+                          ? "remove"
+                          : finished(section)
+                            ? "archive"
+                            : null
+                    }
+                    onRemove={() =>
+                      inSection.length === 0 ? removeSection(section) : void archiveSection(section)
                     }
                   >
                     <ul>
