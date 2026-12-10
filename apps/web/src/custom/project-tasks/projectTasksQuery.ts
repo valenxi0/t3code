@@ -5,16 +5,18 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
-import { parseSections, SECTIONS_FILE } from "./sections";
+import { parseLayout, SECTIONS_FILE } from "./sections";
 import { parseTaskFile, TASKS_DIR, type ProjectTask } from "./taskFile";
 
 export interface ProjectTasksData {
   readonly tasks: ReadonlyArray<ProjectTask>;
   /** Section order from `sections.json`, including sections with no tasks yet. */
   readonly sections: ReadonlyArray<string>;
+  /** Manual task order from `sections.json`, as brief slugs. */
+  readonly order: ReadonlyArray<string>;
 }
 
-const EMPTY: ProjectTasksData = { tasks: [], sections: [] };
+const EMPTY: ProjectTasksData = { tasks: [], sections: [], order: [] };
 
 /**
  * Lists `.t3/tasks/` in the project root and reads every brief plus `sections.json` in one
@@ -47,12 +49,12 @@ export const projectTasksQuery = createEnvironmentQueryAtomFamily(connectionAtom
       { concurrency: 6 },
     );
     const tasks: Array<ProjectTask> = [];
-    let sections: ReadonlyArray<string> = [];
+    let layout = { sections: [] as ReadonlyArray<string>, order: [] as ReadonlyArray<string> };
     reads.forEach((read, index) => {
       if (Option.isNone(read) || read.value.exists === false) return;
-      if (index === files.length) sections = parseSections(read.value.contents);
+      if (index === files.length) layout = parseLayout(read.value.contents);
       else tasks.push(parseTaskFile(files[index]!, read.value.contents));
     });
-    return { tasks, sections } satisfies ProjectTasksData;
+    return { tasks, ...layout } satisfies ProjectTasksData;
   }),
 });

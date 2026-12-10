@@ -7,7 +7,9 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -23,6 +25,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
   ArchiveIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CircleHelpIcon,
@@ -31,6 +35,8 @@ import {
   FolderInputIcon,
   FolderPlusIcon,
   GitBranchIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -76,7 +82,14 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 import { projectTasksQuery, type ProjectTasksData } from "./projectTasksQuery";
-import { orderSections, SECTIONS_FILE, serializeSections } from "./sections";
+import {
+  moveItem,
+  orderSections,
+  SECTIONS_FILE,
+  serializeLayout,
+  sortTasks,
+  type TasksLayout,
+} from "./sections";
 import { PROJECT_TASKS_TEXT_CLASS } from "./styles";
 import {
   checkTaskPrompt,
@@ -91,17 +104,9 @@ import {
 
 export const PROJECT_TASKS_LIST_ATTRIBUTE = "data-thread-project-tasks-list";
 
-const NO_DATA: ProjectTasksData = { tasks: [], sections: [] };
+const NO_DATA: ProjectTasksData = { tasks: [], sections: [], order: [] };
 const NO_COLLAPSED: ReadonlyArray<string> = [];
 const COLLAPSED_SCHEMA = Schema.Array(Schema.String);
-
-const STATUS_RANK: Record<TaskStatus, number> = {
-  in_progress: 0,
-  blocked: 1,
-  todo: 2,
-  done: 3,
-  archived: 4,
-};
 
 function StatusDot({ status }: { readonly status: TaskStatus }) {
   const done = status === "done" || status === "archived";
@@ -167,6 +172,34 @@ function WorkingSpinner() {
   );
 }
 
+type DragItem =
+  | { readonly kind: "task"; readonly task: ProjectTask }
+  | { readonly kind: "section"; readonly section: string };
+
+/** Where a dragged item would land: next to the item `id`, above or below it. */
+interface DropMark {
+  readonly id: string;
+  readonly after: boolean;
+}
+
+function dropAfter(event: DragMoveEvent | DragEndEvent): boolean {
+  const rect = event.active.rect.current.translated;
+  const over = event.over?.rect;
+  return rect && over ? rect.top + rect.height / 2 > over.top + over.height / 2 : false;
+}
+
+function DropLine(props: { readonly after: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-x-2.5 h-0.5 rounded-full bg-primary",
+        props.after ? "-bottom-px" : "-top-px",
+      )}
+    />
+  );
+}
+
 interface TaskActions {
   readonly cycle: (task: ProjectTask) => void;
   readonly start: (task: ProjectTask, mode: "local" | "worktree") => void;
@@ -177,6 +210,7 @@ interface TaskActions {
   readonly openThread: (task: ProjectTask) => void;
   readonly archive: (task: ProjectTask) => void;
   readonly move: (task: ProjectTask, section: string) => void;
+  readonly shift: (task: ProjectTask, step: -1 | 1) => void;
   readonly prUrl: (task: ProjectTask) => string | null;
 }
 
@@ -187,11 +221,16 @@ function TaskRow(props: {
   readonly onToggle: () => void;
   readonly actions: TaskActions;
   readonly sections: ReadonlyArray<string>;
+  readonly first: boolean;
+  readonly last: boolean;
+  readonly dropMark: DropMark | null;
 }) {
   const gt = useGT();
   const { task, actions } = props;
   // The whole row drags; the 6px threshold keeps clicks on its buttons working.
-  const drag = useDraggable({ id: task.path });
+  const data = { kind: "task", section: task.phase ?? "" };
+  const drag = useDraggable({ id: task.path, data });
+  const drop = useDroppable({ id: task.path, data });
   const shell = useThreadShell(
     task.threadId ? scopeThreadRef(props.environmentId, task.threadId as ThreadId) : null,
   );
@@ -213,10 +252,13 @@ function TaskRow(props: {
 
   return (
     <li
-      ref={drag.setNodeRef}
+      ref={(node) => {
+        drag.setNodeRef(node);
+        drop.setNodeRef(node);
+      }}
       {...drag.listeners}
       className={cn(
-        "rounded-lg",
+        "relative rounded-lg",
         props.open && "bg-black/[0.035] dark:bg-white/[0.06]",
         drag.isDragging && "opacity-40",
       )}
@@ -376,6 +418,18 @@ function TaskRow(props: {
                     <MenuSeparator />
                   </>
                 ) : null}
+                {props.first ? null : (
+                  <MenuItem onClick={() => actions.shift(task, -1)}>
+                    <ArrowUpIcon aria-hidden />
+                    <MenuItemLabel>{gt`Move up`}</MenuItemLabel>
+                  </MenuItem>
+                )}
+                {props.last ? null : (
+                  <MenuItem onClick={() => actions.shift(task, 1)}>
+                    <ArrowDownIcon aria-hidden />
+                    <MenuItemLabel>{gt`Move down`}</MenuItemLabel>
+                  </MenuItem>
+                )}
                 {props.sections.length > 0 ? (
                   <MenuSub>
                     <MenuSubTrigger>
@@ -423,6 +477,7 @@ function TaskRow(props: {
           </div>
         </div>
       ) : null}
+      {props.dropMark?.id === task.path ? <DropLine after={props.dropMark.after} /> : null}
     </li>
   );
 }
@@ -432,10 +487,12 @@ function NameInput(props: {
   readonly label: string;
   readonly icon: ReactNode;
   readonly autoFocus?: boolean;
+  readonly initialValue?: string;
+  readonly cancelOnBlur?: boolean;
   readonly onSubmit: (text: string) => Promise<boolean>;
   readonly onCancel?: () => void;
 }) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(props.initialValue ?? "");
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -454,7 +511,7 @@ function NameInput(props: {
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={onKeyDown}
-        onBlur={() => !value.trim() && props.onCancel?.()}
+        onBlur={() => (props.cancelOnBlur || !value.trim()) && props.onCancel?.()}
         placeholder={props.label}
         aria-label={props.label}
         autoFocus={props.autoFocus}
@@ -473,61 +530,133 @@ function SectionGroup(props: {
   readonly openCount: number;
   readonly showHeader: boolean;
   readonly collapsed: boolean;
+  readonly renaming: boolean;
+  readonly first: boolean;
+  readonly last: boolean;
+  readonly dropMark: DropMark | null;
   readonly onToggle: () => void;
   readonly onAdd: () => void;
+  readonly onRename: (() => void) | null;
+  readonly onRenameSubmit: (name: string) => Promise<boolean>;
+  readonly onRenameCancel: () => void;
+  readonly onShift: (step: -1 | 1) => void;
   readonly onRemove: (() => void) | null;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
-  const drop = useDroppable({ id: `section:${props.section}`, data: { section: props.section } });
+  const id = `section:${props.section}`;
+  const data = { kind: "section", section: props.section };
+  const drop = useDroppable({ id, data });
+  // Named sections drag by their header; "No section" always stays last.
+  const drag = useDraggable({ id, data, disabled: props.section === "" || props.renaming });
+  const named = props.onRename !== null;
   return (
     <div
       ref={drop.setNodeRef}
-      className={cn("rounded-lg pb-1", drop.isOver && "bg-black/[0.035] dark:bg-white/[0.06]")}
+      className={cn(
+        "relative rounded-lg pb-1",
+        drop.isOver &&
+          drop.active?.data.current?.kind === "task" &&
+          "bg-black/[0.035] dark:bg-white/[0.06]",
+        drag.isDragging && "opacity-40",
+      )}
     >
       {props.showHeader ? (
-        <div className="group/section flex min-w-0 items-center pr-1">
-          <button
-            type="button"
-            aria-expanded={!props.collapsed}
-            onClick={props.onToggle}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-sm px-2.5 pt-1 pb-0.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          >
-            <ChevronRightIcon
-              className={cn(
-                "size-3 shrink-0 transition-transform motion-reduce:transition-none",
-                !props.collapsed && "rotate-90",
-              )}
-              aria-hidden
-            />
-            <span className="truncate">{props.label}</span>
-            <span className="shrink-0 tabular-nums">{` · ${gt`${{ count: props.openCount }} open`}`}</span>
-          </button>
-          <span className="flex opacity-0 group-hover/section:opacity-100 focus-within:opacity-100">
-            <ThreadDetailsControl
-              size="icon-xs"
-              variant="ghost"
-              part="icon"
-              aria-label={gt`Add task to ${{ section: props.label }}`}
-              onClick={props.onAdd}
+        <div
+          ref={drag.setNodeRef}
+          {...drag.listeners}
+          className="group/section flex min-w-0 items-center pr-1"
+        >
+          {props.renaming ? (
+            <div className="min-w-0 flex-1">
+              <NameInput
+                autoFocus
+                cancelOnBlur
+                initialValue={props.section}
+                label={gt`Section name`}
+                icon={<PencilIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />}
+                onSubmit={props.onRenameSubmit}
+                onCancel={props.onRenameCancel}
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              aria-expanded={!props.collapsed}
+              onClick={props.onToggle}
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-sm px-2.5 pt-1 pb-0.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
-              <PlusIcon className="size-3.5" aria-hidden />
-            </ThreadDetailsControl>
-            {props.onRemove ? (
+              <ChevronRightIcon
+                className={cn(
+                  "size-3 shrink-0 transition-transform motion-reduce:transition-none",
+                  !props.collapsed && "rotate-90",
+                )}
+                aria-hidden
+              />
+              <span className="truncate">{props.label}</span>
+              <span className="shrink-0 tabular-nums">{` · ${gt`${{ count: props.openCount }} open`}`}</span>
+            </button>
+          )}
+          {props.renaming ? null : (
+            <span className="flex opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 has-data-popup-open:opacity-100">
               <ThreadDetailsControl
                 size="icon-xs"
                 variant="ghost"
                 part="icon"
-                aria-label={gt`Remove empty section ${{ section: props.label }}`}
-                onClick={props.onRemove}
+                aria-label={gt`Add task to ${{ section: props.label }}`}
+                onClick={props.onAdd}
               >
-                <XIcon className="size-3.5" aria-hidden />
+                <PlusIcon className="size-3.5" aria-hidden />
               </ThreadDetailsControl>
-            ) : null}
-          </span>
+              {named ? (
+                <Menu>
+                  <MenuTrigger
+                    render={
+                      <ThreadDetailsControl
+                        size="icon-xs"
+                        variant="ghost"
+                        part="icon"
+                        aria-label={gt`Section actions for ${{ section: props.label }}`}
+                      />
+                    }
+                  >
+                    <MoreHorizontalIcon className="size-3.5" aria-hidden />
+                  </MenuTrigger>
+                  <MenuPopup align="end" className="min-w-44">
+                    <MenuItem onClick={props.onRename ?? undefined}>
+                      <PencilIcon aria-hidden />
+                      <MenuItemLabel>{gt`Rename section`}</MenuItemLabel>
+                    </MenuItem>
+                    {props.first ? null : (
+                      <MenuItem onClick={() => props.onShift(-1)}>
+                        <ArrowUpIcon aria-hidden />
+                        <MenuItemLabel>{gt`Move section up`}</MenuItemLabel>
+                      </MenuItem>
+                    )}
+                    {props.last ? null : (
+                      <MenuItem onClick={() => props.onShift(1)}>
+                        <ArrowDownIcon aria-hidden />
+                        <MenuItemLabel>{gt`Move section down`}</MenuItemLabel>
+                      </MenuItem>
+                    )}
+                    {props.onRemove ? (
+                      <>
+                        <MenuSeparator />
+                        <MenuItem variant="destructive" onClick={props.onRemove}>
+                          <XIcon aria-hidden />
+                          <MenuItemLabel>{gt`Remove empty section`}</MenuItemLabel>
+                        </MenuItem>
+                      </>
+                    ) : null}
+                  </MenuPopup>
+                </Menu>
+              ) : null}
+            </span>
+          )}
         </div>
       ) : null}
       {props.collapsed ? null : props.children}
+      {props.dropMark?.id === id ? <DropLine after={props.dropMark.after} /> : null}
     </div>
   );
 }
@@ -558,7 +687,9 @@ export function ProjectTasksSection(props: {
   const [showDone, setShowDone] = useState(false);
   const [addingIn, setAddingIn] = useState<string | null>(null);
   const [addingSection, setAddingSection] = useState(false);
-  const [dragging, setDragging] = useState<ProjectTask | null>(null);
+  const [dragging, setDragging] = useState<DragItem | null>(null);
+  const [dropMark, setDropMark] = useState<DropMark | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useLocalStorage(
     `t3code:custom:project-tasks:collapsed:${root ?? ""}`,
     NO_COLLAPSED,
@@ -584,11 +715,9 @@ export function ProjectTasksSection(props: {
     tasks.map((task) => task.phase),
   );
   const doneCount = tasks.filter((task) => task.status === "done").length;
-  const shown = tasks
-    .filter((task) => showDone || task.status !== "done")
-    .toSorted(
-      (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.title.localeCompare(b.title),
-    );
+  const ordered = sortTasks(tasks, data.order);
+  const shown = ordered.filter((task) => showDone || task.status !== "done");
+  const sectionOf = (task: ProjectTask) => task.phase ?? "";
   const briefPath = (task: ProjectTask) => resolveWorkspaceFilePath(task.path, root);
   const prUrl = (task: ProjectTask) => {
     const identity = project.repositoryIdentity;
@@ -688,8 +817,12 @@ export function ProjectTasksSection(props: {
       void update(task, { status: "archived" });
     },
     move: (task, section) => {
-      if ((task.phase ?? "") === section) return;
-      void update(task, { phase: section || null });
+      if (sectionOf(task) !== section) placeTask(task, section, null, true);
+    },
+    shift: (task, step) => {
+      const items = shown.filter((item) => sectionOf(item) === sectionOf(task));
+      const neighbor = items[items.indexOf(task) + step];
+      if (neighbor) placeTask(task, sectionOf(task), neighbor, step > 0);
     },
   };
 
@@ -704,17 +837,56 @@ export function ProjectTasksSection(props: {
     if (saved) setOpenPath(file.relativePath);
     return saved;
   };
+  const saveLayout = (layout: Partial<TasksLayout>) =>
+    save(SECTIONS_FILE, serializeLayout({ sections, order: data.order, ...layout }));
+  /** Puts `task` next to `target` in `section`, or at the end of `section` when no target. */
+  function placeTask(
+    task: ProjectTask,
+    section: string,
+    target: ProjectTask | null,
+    after: boolean,
+  ) {
+    const anchor =
+      target ??
+      ordered.filter((item) => sectionOf(item) === section && item !== task).at(-1) ??
+      null;
+    const slugs = ordered.map((item) => item.slug);
+    void saveLayout({
+      order: moveItem(slugs, task.slug, anchor?.slug ?? null, target ? after : true),
+    });
+    if (sectionOf(task) !== section) void update(task, { phase: section || null });
+  }
   const addSection = async (name: string) => {
     if (sections.includes(name)) {
       setAddingSection(false);
       return true;
     }
-    const saved = await save(SECTIONS_FILE, serializeSections([...sections, name]));
+    const saved = await saveLayout({ sections: [...sections, name] });
     if (saved) setAddingSection(false);
     return saved;
   };
   const removeSection = (name: string) => {
-    void save(SECTIONS_FILE, serializeSections(sections.filter((section) => section !== name)));
+    void saveLayout({ sections: sections.filter((section) => section !== name) });
+  };
+  const moveSection = (name: string, target: string, after: boolean) => {
+    if (name !== target) void saveLayout({ sections: moveItem(sections, name, target, after) });
+  };
+  const renameSection = async (from: string, to: string) => {
+    if (to !== from) {
+      // Renaming onto an existing section merges the two.
+      const saved = await saveLayout({
+        sections: [...new Set(sections.map((section) => (section === from ? to : section)))],
+      });
+      if (!saved) return false;
+      await Promise.all(
+        data.tasks.filter((task) => task.phase === from).map((task) => update(task, { phase: to })),
+      );
+      if (collapsed.includes(from)) {
+        setCollapsed((list) => [...list.filter((item) => item !== from && item !== to), to]);
+      }
+    }
+    setRenaming(null);
+    return true;
   };
   const toggleCollapsed = (section: string) =>
     setCollapsed((list) =>
@@ -725,13 +897,60 @@ export function ProjectTasksSection(props: {
     setAddingIn(section);
   };
 
-  const onDragStart = ({ active }: DragStartEvent) =>
-    setDragging(tasks.find((task) => task.path === active.id) ?? null);
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    setDragging(null);
+  const taskPaths = new Set(tasks.map((task) => task.path));
+  // A dragged section only lands on named sections. A dragged task prefers the row under the
+  // pointer and falls back to the section around it.
+  const collision: CollisionDetection = (args) => {
+    const kind: unknown = args.active.data.current?.kind;
+    const hits = pointerWithin({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        (container) =>
+          kind !== "section" ||
+          (container.data.current?.kind === "section" && container.data.current.section !== ""),
+      ),
+    });
+    const row = hits.find((hit) => taskPaths.has(String(hit.id)));
+    return row ? [row] : hits.slice(0, 1);
+  };
+  const onDragStart = ({ active }: DragStartEvent) => {
+    const section: unknown = active.data.current?.section;
     const task = tasks.find((item) => item.path === active.id);
-    const section: unknown = over?.data.current?.section;
-    if (task && typeof section === "string") actions.move(task, section);
+    if (active.data.current?.kind === "section" && typeof section === "string") {
+      setDragging({ kind: "section", section });
+    } else if (task) {
+      setDragging({ kind: "task", task });
+    }
+  };
+  const onDragMove = (event: DragMoveEvent) => {
+    const over = event.over;
+    // Over a task row, or a section while dragging a section: show a line on the near edge.
+    const next =
+      over &&
+      over.id !== event.active.id &&
+      (taskPaths.has(String(over.id)) || dragging?.kind === "section")
+        ? { id: String(over.id), after: dropAfter(event) }
+        : null;
+    if (next?.id !== dropMark?.id || next?.after !== dropMark?.after) setDropMark(next);
+  };
+  const endDrag = () => {
+    setDragging(null);
+    setDropMark(null);
+  };
+  const onDragEnd = (event: DragEndEvent) => {
+    endDrag();
+    const { active, over } = event;
+    const target: unknown = over?.data.current?.section;
+    if (!over || over.id === active.id || typeof target !== "string") return;
+    const after = dropAfter(event);
+    if (dragging?.kind === "section") {
+      moveSection(dragging.section, target, after);
+      return;
+    }
+    const task = tasks.find((item) => item.path === active.id);
+    if (!task) return;
+    const row = tasks.find((item) => item.path === over.id) ?? null;
+    placeTask(task, target, row, after);
   };
 
   const hasSections = sections.length > 0;
@@ -741,7 +960,7 @@ export function ProjectTasksSection(props: {
     (section) =>
       section !== "" ||
       shown.some((task) => !task.phase) ||
-      (hasSections && (dragging !== null || addingIn === "")),
+      (hasSections && (dragging?.kind === "task" || addingIn === "")),
   );
 
   return (
@@ -792,15 +1011,17 @@ export function ProjectTasksSection(props: {
         {shown.length > 0 || hasSections ? (
           <DndContext
             sensors={sensors}
-            collisionDetection={pointerWithin}
+            collisionDetection={collision}
             onDragStart={onDragStart}
+            onDragMove={onDragMove}
             onDragEnd={onDragEnd}
-            onDragCancel={() => setDragging(null)}
+            onDragCancel={endDrag}
           >
             <div {...{ [PROJECT_TASKS_LIST_ATTRIBUTE]: "" }} className="max-h-96 overflow-y-auto">
               {groups.map((section) => {
-                const items = shown.filter((task) => (task.phase ?? "") === section);
-                const inSection = tasks.filter((task) => (task.phase ?? "") === section);
+                const items = shown.filter((task) => sectionOf(task) === section);
+                const inSection = tasks.filter((task) => sectionOf(task) === section);
+                const index = sections.indexOf(section);
                 return (
                   <SectionGroup
                     key={section || "none"}
@@ -809,8 +1030,19 @@ export function ProjectTasksSection(props: {
                     openCount={inSection.filter((task) => task.status !== "done").length}
                     showHeader={hasSections}
                     collapsed={hasSections && collapsed.includes(section)}
+                    renaming={renaming !== null && renaming === section}
+                    first={index <= 0}
+                    last={index === sections.length - 1}
+                    dropMark={dropMark}
                     onToggle={() => toggleCollapsed(section)}
                     onAdd={() => startAddingIn(section)}
+                    onRename={section ? () => setRenaming(section) : null}
+                    onRenameSubmit={(name) => renameSection(section, name)}
+                    onRenameCancel={() => setRenaming(null)}
+                    onShift={(step) => {
+                      const neighbor = sections[index + step];
+                      if (neighbor !== undefined) moveSection(section, neighbor, step > 0);
+                    }}
                     onRemove={
                       section !== "" &&
                       inSection.length === 0 &&
@@ -820,7 +1052,7 @@ export function ProjectTasksSection(props: {
                     }
                   >
                     <ul>
-                      {items.map((task) => (
+                      {items.map((task, position) => (
                         <TaskRow
                           key={task.path}
                           task={task}
@@ -831,6 +1063,9 @@ export function ProjectTasksSection(props: {
                           }
                           actions={actions}
                           sections={sections}
+                          first={position === 0}
+                          last={position === items.length - 1}
+                          dropMark={dropMark}
                         />
                       ))}
                     </ul>
@@ -849,12 +1084,17 @@ export function ProjectTasksSection(props: {
             </div>
             {createPortal(
               <DragOverlay dropAnimation={null}>
-                {dragging ? (
+                {dragging?.kind === "task" ? (
                   <div className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border bg-popover px-2.5 py-1.5 shadow-md">
-                    <StatusDot status={dragging.status} />
+                    <StatusDot status={dragging.task.status} />
                     <span className={cn("truncate text-foreground", PROJECT_TASKS_TEXT_CLASS)}>
-                      {dragging.title}
+                      {dragging.task.title}
                     </span>
+                  </div>
+                ) : dragging?.kind === "section" ? (
+                  <div className="flex min-w-0 items-center gap-1 rounded-lg border border-border bg-popover px-2.5 py-1 text-xs text-muted-foreground shadow-md">
+                    <ChevronRightIcon className="size-3 shrink-0" aria-hidden />
+                    <span className="truncate">{dragging.section}</span>
                   </div>
                 ) : null}
               </DragOverlay>,
