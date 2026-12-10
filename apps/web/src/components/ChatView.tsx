@@ -345,6 +345,7 @@ import {
   type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { DraftHeroTasks } from "~/custom/project-tasks/DraftHeroTasks"; // custom: project tasks
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
 import {
@@ -4519,6 +4520,15 @@ export default function ChatView(props: ChatViewProps) {
                         <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
                           <ComposerBannerStack items={composerBannerItems} detached />
                         </div>
+                      ) : null}
+                      {isDraftHeroState && composerBannerItems.length === 0 ? (
+                        // custom: project tasks
+                        <DraftHeroTasks
+                          environmentId={environmentId}
+                          projectId={activeProject?.id ?? null}
+                          composerDraftTarget={composerDraftTarget}
+                          onComposerFocusRequest={scheduleComposerFocusStable}
+                        />
                       ) : null}
                     </div>
                     <div
