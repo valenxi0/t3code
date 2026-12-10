@@ -203,7 +203,8 @@ export function startTaskPrompt(text: string, briefPath: string): string {
     text,
     "",
     "While you work, keep the brief current: decisions, where things live, what is left.",
-    "Set `status: in_progress` in its front matter now. When you finish, set `status: done`",
+    "Set `status: in_progress` in its front matter now, and set `thread:` to your T3 thread id,",
+    "the value of $T3CODE_THREAD_ID. When you finish, set `status: done`",
     "and add `pr: <number>` if you opened one. If you get stuck, set `status: blocked` and make",
     "the reason the first paragraph under the front matter.",
   ].join("\n");
