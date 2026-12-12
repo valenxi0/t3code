@@ -1053,6 +1053,21 @@ export function ProjectTasksSection(props: {
       }
     >
       <div>
+        <ForgeTools
+          tasks={tasks}
+          preferences={preferences}
+          change={changePreferences}
+          environmentId={props.environmentId}
+          draft={draftForge}
+        >
+          <NameInput
+            label={gt`Add task`}
+            icon={<PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />}
+            onSubmit={(title) =>
+              addTask(title, shown.find((task) => task.status !== "done")?.phase ?? null)
+            }
+          />
+        </ForgeTools>
         {shown.length > 0 || hasSections ? (
           <DndContext
             sensors={sensors}
@@ -1176,21 +1191,6 @@ export function ProjectTasksSection(props: {
             onCancel={() => setAddingSection(false)}
           />
         ) : null}
-        <ForgeTools
-          tasks={tasks}
-          preferences={preferences}
-          change={changePreferences}
-          environmentId={props.environmentId}
-          draft={draftForge}
-        >
-          <NameInput
-            label={gt`Add task`}
-            icon={<PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />}
-            onSubmit={(title) =>
-              addTask(title, shown.find((task) => task.status !== "done")?.phase ?? null)
-            }
-          />
-        </ForgeTools>
       </div>
     </ThreadDetailsSection>
   );
