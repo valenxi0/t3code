@@ -1,19 +1,4 @@
 {
-  "58340a699c9ec941": "Side chat",
-  "80b5e637e4e2b99b": "Comments must be anchored to a line within the diff.",
-  "ee478f4526b4ca8f": "Thread",
-  "e059497cb4d3306a": ["Thread on ", ["machine"]],
-  "921d084f1108785b": "Machine",
-  "246f4ced8ab2303e": "Fetch base branch",
-  "3086508951da85a5": "Check out files",
-  "fcf990eb937638a9": "Init submodules",
-  "42b05b340a956216": "Run setup script",
-  "aeeabf2cdf4cabc9": "Start agent",
-  "c3190af064a382a4": "Stopped by user",
-  "0d152217ba893473": "Stopped by the provider",
-  "85d9772349b69d25": "Connecting",
-  "24356fad345e8d70": "Counting objects",
-  "e737c118a8c08369": "Receiving objects",
   "8dab85e829063e6c": "Project tasks",
   "d9177524e199af61": "Start here",
   "e2409a74e480d0c1": "Blocked",
@@ -75,6 +60,21 @@
   "4b913c7d6bac5048": "Add task",
   "bb40e205f0a557e0": "Everything is done. Add the next task below.",
   "c115bc22cac35df9": "No tasks yet. Add one below, or ask an agent to break the next goal into tasks.",
+  "58340a699c9ec941": "Side chat",
+  "80b5e637e4e2b99b": "Comments must be anchored to a line within the diff.",
+  "ee478f4526b4ca8f": "Thread",
+  "e059497cb4d3306a": ["Thread on ", ["machine"]],
+  "921d084f1108785b": "Machine",
+  "246f4ced8ab2303e": "Fetch base branch",
+  "3086508951da85a5": "Check out files",
+  "fcf990eb937638a9": "Init submodules",
+  "42b05b340a956216": "Run setup script",
+  "aeeabf2cdf4cabc9": "Start agent",
+  "c3190af064a382a4": "Stopped by user",
+  "0d152217ba893473": "Stopped by the provider",
+  "85d9772349b69d25": "Connecting",
+  "24356fad345e8d70": "Counting objects",
+  "e737c118a8c08369": "Receiving objects",
   "ece7c59acc26a52f": "Resolving deltas",
   "72ff7998c0bc5796": "Checking out files",
   "f999afca00c8768e": "Stalled",
@@ -3608,7 +3608,6 @@
   "2623428ac6566efa": [["count"], "h"],
   "0494da6b334ce1dc": [["count"], "d"],
   "99176868269d7231": "More",
-  "d45dc451f6f567a2": "Arrange",
   "768276567a03861e": "Settle",
   "9d8419ae066f8832": "Reorder",
   "a0e3354bdf2fe7d5": "Pin",
@@ -8412,6 +8411,7 @@
   "2015dc02d7941a79": "Screenshot unavailable",
   "2011a2b6ad6ad620": [["label"], ". Show details"],
   "235efc13ab0959f1": ["Open ", ["kind"], " ", ["label"], ": ", ["title"]],
+  "da60b023e109ece8": ["Image attachment, ", ["name"], ", ", ["size"], ", ", ["status"]],
   "d8b012879dd4aea8": ["Image attachment, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Unavailable context, ", ["label"]],
   "37f1cbba3275d771": "This install is using the correct architecture.",
@@ -9276,6 +9276,9 @@
   "392f151cfaf9c7cc": "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
   "719979312f837062": "Add an optional comment...",
   "5faaba2f94d48413": "Shorten comment",
+  "49e356fb6a8bc6f1": ["Save to composer (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Save and send (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Send",
   "3c8a9de1773bb67a": "Discard your comment?",
   "abac141768d80661": "Keep editing",
   "55ea4384a5bea291": "Save",
@@ -15795,16 +15798,7 @@
   "e05df18a60c4310e": "Shared policy",
   "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
   "77fdf9a4e5c0285d": "Refresh remote branch status in the background.",
-  "f611fca39aa67e8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "second",
-        "other": "seconds"
-      }
-    ]
-  ],
+  "f611fca39aa67e8f": [["count", "plural", { "one": "second", "other": "seconds" }]],
   "ec045fc4902f8611": "Provider health interval",
   "bae66b38e31db722": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.",
   "4105164e21ea3baf": "Host power monitor",
@@ -17239,6 +17233,7 @@
   "ea0324bb5ddefc34": "Chat: New Local",
   "a12ba346e38de964": "Chat: New Without Project",
   "9885c51393e9dc11": "Chat: Find",
+  "5e8bbccb58ddd7fe": "Chat: Cite Selection",
   "8d71d280ab32e12a": "Editor: Open Favorite",
   "7966c09e415a4f70": "Model Picker: Toggle",
   "3f1877579ffd92cf": "Model Picker: Previous Provider",
@@ -23122,5 +23117,7 @@
         "other": [["shown"], " threads with a pull request"]
       }
     ]
-  ]
+  ],
+  "41c31c6ea26aba37": "Organize",
+  "cdba86ce40c29852": "Hand off"
 }

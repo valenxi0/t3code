@@ -1,19 +1,4 @@
 {
-  "58340a699c9ec941": "Czat boczny",
-  "80b5e637e4e2b99b": "Komentarze muszą być przypisane do wiersza w diffie.",
-  "ee478f4526b4ca8f": "Wątek",
-  "e059497cb4d3306a": ["Wątek na ", ["machine"]],
-  "921d084f1108785b": "Komputer",
-  "246f4ced8ab2303e": "Pobieranie gałęzi bazowej",
-  "3086508951da85a5": "Checkout plików",
-  "fcf990eb937638a9": "Inicjowanie submodułów",
-  "42b05b340a956216": "Uruchamianie skryptu konfiguracji",
-  "aeeabf2cdf4cabc9": "Uruchamianie agenta",
-  "c3190af064a382a4": "Zatrzymane przez użytkownika",
-  "0d152217ba893473": "Zatrzymane przez dostawcę",
-  "85d9772349b69d25": "Łączenie",
-  "24356fad345e8d70": "Zliczanie obiektów",
-  "e737c118a8c08369": "Pobieranie obiektów",
   "8dab85e829063e6c": "Zadania projektu",
   "d9177524e199af61": "Zacznij tutaj",
   "e2409a74e480d0c1": "Zablokowane",
@@ -75,6 +60,21 @@
   "4b913c7d6bac5048": "Dodaj zadanie",
   "bb40e205f0a557e0": "Wszystko gotowe. Dodaj następne zadanie poniżej.",
   "c115bc22cac35df9": "Brak zadań. Dodaj zadanie poniżej lub poproś agenta o podział następnego celu na zadania.",
+  "58340a699c9ec941": "Czat boczny",
+  "80b5e637e4e2b99b": "Komentarze muszą być przypisane do wiersza w diffie.",
+  "ee478f4526b4ca8f": "Wątek",
+  "e059497cb4d3306a": ["Wątek na ", ["machine"]],
+  "921d084f1108785b": "Komputer",
+  "246f4ced8ab2303e": "Pobieranie gałęzi bazowej",
+  "3086508951da85a5": "Checkout plików",
+  "fcf990eb937638a9": "Inicjowanie submodułów",
+  "42b05b340a956216": "Uruchamianie skryptu konfiguracji",
+  "aeeabf2cdf4cabc9": "Uruchamianie agenta",
+  "c3190af064a382a4": "Zatrzymane przez użytkownika",
+  "0d152217ba893473": "Zatrzymane przez dostawcę",
+  "85d9772349b69d25": "Łączenie",
+  "24356fad345e8d70": "Zliczanie obiektów",
+  "e737c118a8c08369": "Pobieranie obiektów",
   "ece7c59acc26a52f": "Rozwiązywanie delt",
   "72ff7998c0bc5796": "Checkout plików",
   "f999afca00c8768e": "Utknął",
@@ -4369,7 +4369,6 @@
   "2623428ac6566efa": [["count"], " godz."],
   "0494da6b334ce1dc": [["count"], " dni"],
   "99176868269d7231": "Więcej",
-  "d45dc451f6f567a2": "Uporządkuj",
   "768276567a03861e": "Dokończ",
   "9d8419ae066f8832": "Zmień kolejność",
   "a0e3354bdf2fe7d5": "Przypnij",
@@ -9457,6 +9456,7 @@
   "2015dc02d7941a79": "Zrzut ekranu niedostępny",
   "2011a2b6ad6ad620": [["label"], ". Pokaż szczegóły"],
   "235efc13ab0959f1": ["Otwórz ", ["kind"], " ", ["label"], ": ", ["title"]],
+  "da60b023e109ece8": ["Załącznik obrazu, ", ["name"], ", ", ["size"], ", ", ["status"]],
   "d8b012879dd4aea8": ["Załącznik obrazu, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Niedostępny kontekst, ", ["label"]],
   "37f1cbba3275d771": "Ta instalacja używa poprawnej architektury.",
@@ -10378,6 +10378,9 @@
   "392f151cfaf9c7cc": "Enter zapisuje komentarz do cytatu; Command/Ctrl+Enter zapisuje i wysyła; Shift+Enter tworzy nową linię.",
   "719979312f837062": "Dodaj opcjonalny komentarz...",
   "5faaba2f94d48413": "Skróć komentarz",
+  "49e356fb6a8bc6f1": ["Zapisz w polu wiadomości (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Zapisz i wyślij (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Wyślij",
   "3c8a9de1773bb67a": "Odrzucić komentarz?",
   "abac141768d80661": "Edytuj dalej",
   "55ea4384a5bea291": "Zapisz",
@@ -17339,12 +17342,7 @@
     [
       "count",
       "plural",
-      {
-        "few": "sekundy",
-        "many": "sekund",
-        "one": "sekunda",
-        "other": "sekundy"
-      }
+      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -18863,6 +18861,7 @@
   "ea0324bb5ddefc34": "Czat: Nowy lokalny",
   "a12ba346e38de964": "Czat: Nowy bez projektu",
   "9885c51393e9dc11": "Czat: Znajdź",
+  "5e8bbccb58ddd7fe": "Czat: Zacytuj zaznaczenie",
   "8d71d280ab32e12a": "Edytor: Otwórz ulubiony",
   "7966c09e415a4f70": "Selektor modeli: Przełącz",
   "3f1877579ffd92cf": "Selektor modeli: Poprzedni dostawca",
@@ -25060,5 +25059,7 @@
         "other": [["shown"], " wątku z pull requestem"]
       }
     ]
-  ]
+  ],
+  "41c31c6ea26aba37": "Organizuj",
+  "cdba86ce40c29852": "Przekaż"
 }

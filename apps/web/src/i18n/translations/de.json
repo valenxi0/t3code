@@ -1,19 +1,4 @@
 {
-  "58340a699c9ec941": "Nebenchat",
-  "80b5e637e4e2b99b": "Kommentare müssen an einer Zeile innerhalb des Diffs verankert sein.",
-  "ee478f4526b4ca8f": "Thread",
-  "e059497cb4d3306a": ["Thread auf ", ["machine"]],
-  "921d084f1108785b": "Rechner",
-  "246f4ced8ab2303e": "Basis-Branch fetchen",
-  "3086508951da85a5": "Dateien auschecken",
-  "fcf990eb937638a9": "Submodule initialisieren",
-  "42b05b340a956216": "Setup-Skript ausführen",
-  "aeeabf2cdf4cabc9": "Agent starten",
-  "c3190af064a382a4": "Vom Benutzer gestoppt",
-  "0d152217ba893473": "Vom Anbieter gestoppt",
-  "85d9772349b69d25": "Verbindung wird hergestellt",
-  "24356fad345e8d70": "Objekte werden gezählt",
-  "e737c118a8c08369": "Objekte werden empfangen",
   "8dab85e829063e6c": "Projektaufgaben",
   "d9177524e199af61": "Hier starten",
   "e2409a74e480d0c1": "Blockiert",
@@ -75,6 +60,21 @@
   "4b913c7d6bac5048": "Aufgabe hinzufügen",
   "bb40e205f0a557e0": "Alles erledigt. Füge unten die nächste Aufgabe hinzu.",
   "c115bc22cac35df9": "Noch keine Aufgaben. Füge unten eine hinzu oder bitte einen Agenten, das nächste Ziel in Aufgaben aufzuteilen.",
+  "58340a699c9ec941": "Nebenchat",
+  "80b5e637e4e2b99b": "Kommentare müssen an einer Zeile innerhalb des Diffs verankert sein.",
+  "ee478f4526b4ca8f": "Thread",
+  "e059497cb4d3306a": ["Thread auf ", ["machine"]],
+  "921d084f1108785b": "Rechner",
+  "246f4ced8ab2303e": "Basis-Branch fetchen",
+  "3086508951da85a5": "Dateien auschecken",
+  "fcf990eb937638a9": "Submodule initialisieren",
+  "42b05b340a956216": "Setup-Skript ausführen",
+  "aeeabf2cdf4cabc9": "Agent starten",
+  "c3190af064a382a4": "Vom Benutzer gestoppt",
+  "0d152217ba893473": "Vom Anbieter gestoppt",
+  "85d9772349b69d25": "Verbindung wird hergestellt",
+  "24356fad345e8d70": "Objekte werden gezählt",
+  "e737c118a8c08369": "Objekte werden empfangen",
   "ece7c59acc26a52f": "Deltas werden aufgelöst",
   "72ff7998c0bc5796": "Dateien werden ausgecheckt",
   "f999afca00c8768e": "Stockt",
@@ -3730,7 +3730,6 @@
   "2623428ac6566efa": [["count"], " Std."],
   "0494da6b334ce1dc": [["count"], " T."],
   "99176868269d7231": "Mehr",
-  "d45dc451f6f567a2": "Anordnen",
   "768276567a03861e": "Erledigen",
   "9d8419ae066f8832": "Neu anordnen",
   "a0e3354bdf2fe7d5": "Anheften",
@@ -8601,6 +8600,7 @@
   "2015dc02d7941a79": "Screenshot nicht verfügbar",
   "2011a2b6ad6ad620": [["label"], ". Details anzeigen"],
   "235efc13ab0959f1": [["kind"], " ", ["label"], " öffnen: ", ["title"]],
+  "da60b023e109ece8": ["Bildanhang, ", ["name"], ", ", ["size"], ", ", ["status"]],
   "d8b012879dd4aea8": ["Bildanhang, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Nicht verfügbarer Kontext, ", ["label"]],
   "37f1cbba3275d771": "Diese Installation verwendet die richtige Architektur.",
@@ -9509,6 +9509,9 @@
   "392f151cfaf9c7cc": "Enter speichert den Zitatkommentar; Command/Ctrl+Enter speichert und sendet; Shift+Enter für eine neue Zeile.",
   "719979312f837062": "Optionalen Kommentar hinzufügen...",
   "5faaba2f94d48413": "Kommentar kürzen",
+  "49e356fb6a8bc6f1": ["Im Eingabefeld speichern (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Speichern und senden (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Senden",
   "3c8a9de1773bb67a": "Kommentar verwerfen?",
   "abac141768d80661": "Weiter bearbeiten",
   "55ea4384a5bea291": "Speichern",
@@ -16055,16 +16058,7 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Sekunde",
-        "other": "Sekunden"
-      }
-    ]
-  ],
+  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -17525,6 +17519,7 @@
   "ea0324bb5ddefc34": "Chat: Neu lokal",
   "a12ba346e38de964": "Chat: Neu ohne Projekt",
   "9885c51393e9dc11": "Chat: Suchen",
+  "5e8bbccb58ddd7fe": "Chat: Auswahl zitieren",
   "8d71d280ab32e12a": "Editor: Favoriten öffnen",
   "7966c09e415a4f70": "Modellauswahl: Umschalten",
   "3f1877579ffd92cf": "Modellauswahl: Vorheriger Anbieter",
@@ -23492,5 +23487,7 @@
         "other": [["shown"], " Threads mit Pull Request"]
       }
     ]
-  ]
+  ],
+  "41c31c6ea26aba37": "Organisieren",
+  "cdba86ce40c29852": "Übergeben"
 }

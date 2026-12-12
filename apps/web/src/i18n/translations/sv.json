@@ -1,19 +1,4 @@
 {
-  "58340a699c9ec941": "Sidochatt",
-  "80b5e637e4e2b99b": "Kommentarer måste förankras på en rad i diffen.",
-  "ee478f4526b4ca8f": "Tråd",
-  "e059497cb4d3306a": ["Tråd på ", ["machine"]],
-  "921d084f1108785b": "Dator",
-  "246f4ced8ab2303e": "Hämta basgren",
-  "3086508951da85a5": "Checka ut filer",
-  "fcf990eb937638a9": "Initiera submoduler",
-  "42b05b340a956216": "Kör konfigurationsskript",
-  "aeeabf2cdf4cabc9": "Starta agent",
-  "c3190af064a382a4": "Stoppad av användaren",
-  "0d152217ba893473": "Stoppad av leverantören",
-  "85d9772349b69d25": "Ansluter",
-  "24356fad345e8d70": "Räknar objekt",
-  "e737c118a8c08369": "Tar emot objekt",
   "8dab85e829063e6c": "Projektuppgifter",
   "d9177524e199af61": "Börja här",
   "e2409a74e480d0c1": "Blockerad",
@@ -75,6 +60,21 @@
   "4b913c7d6bac5048": "Lägg till uppgift",
   "bb40e205f0a557e0": "Allt är klart. Lägg till nästa uppgift nedan.",
   "c115bc22cac35df9": "Inga uppgifter än. Lägg till en nedan eller be en agent dela upp nästa mål i uppgifter.",
+  "58340a699c9ec941": "Sidochatt",
+  "80b5e637e4e2b99b": "Kommentarer måste förankras på en rad i diffen.",
+  "ee478f4526b4ca8f": "Tråd",
+  "e059497cb4d3306a": ["Tråd på ", ["machine"]],
+  "921d084f1108785b": "Dator",
+  "246f4ced8ab2303e": "Hämta basgren",
+  "3086508951da85a5": "Checka ut filer",
+  "fcf990eb937638a9": "Initiera submoduler",
+  "42b05b340a956216": "Kör konfigurationsskript",
+  "aeeabf2cdf4cabc9": "Starta agent",
+  "c3190af064a382a4": "Stoppad av användaren",
+  "0d152217ba893473": "Stoppad av leverantören",
+  "85d9772349b69d25": "Ansluter",
+  "24356fad345e8d70": "Räknar objekt",
+  "e737c118a8c08369": "Tar emot objekt",
   "ece7c59acc26a52f": "Löser deltan",
   "72ff7998c0bc5796": "Checkar ut filer",
   "f999afca00c8768e": "Har stannat",
@@ -3664,7 +3664,6 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " d"],
   "99176868269d7231": "Mer",
-  "d45dc451f6f567a2": "Ordna",
   "768276567a03861e": "Markera som klar",
   "9d8419ae066f8832": "Ändra ordning",
   "a0e3354bdf2fe7d5": "Fäst",
@@ -8492,6 +8491,7 @@
   "2015dc02d7941a79": "Skärmbilden är inte tillgänglig",
   "2011a2b6ad6ad620": [["label"], ". Visa detaljer"],
   "235efc13ab0959f1": ["Öppna ", ["kind"], " ", ["label"], ": ", ["title"]],
+  "da60b023e109ece8": ["Bildbilaga, ", ["name"], ", ", ["size"], ", ", ["status"]],
   "d8b012879dd4aea8": ["Bildbilaga, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Otillgänglig kontext, ", ["label"]],
   "37f1cbba3275d771": "Den här installationen använder rätt arkitektur.",
@@ -9375,6 +9375,9 @@
   "392f151cfaf9c7cc": "Enter för att spara citatkommentaren; Command/Ctrl+Enter för att spara och skicka; Shift+Enter för ny rad.",
   "719979312f837062": "Lägg till en valfri kommentar...",
   "5faaba2f94d48413": "Korta ned kommentaren",
+  "49e356fb6a8bc6f1": ["Spara i inmatningsfältet (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Spara och skicka (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Skicka",
   "3c8a9de1773bb67a": "Kasta din kommentar?",
   "abac141768d80661": "Fortsätt redigera",
   "55ea4384a5bea291": "Spara",
@@ -15911,16 +15914,7 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "sekund",
-        "other": "sekunder"
-      }
-    ]
-  ],
+  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -17350,6 +17344,7 @@
   "ea0324bb5ddefc34": "Chatt: ny lokal",
   "a12ba346e38de964": "Chatt: ny utan projekt",
   "9885c51393e9dc11": "Chatt: sök",
+  "5e8bbccb58ddd7fe": "Chatt: citera markering",
   "8d71d280ab32e12a": "Redigerare: öppna favorit",
   "7966c09e415a4f70": "Modellväljare: växla",
   "3f1877579ffd92cf": "Modellväljare: föregående leverantör",
@@ -23263,5 +23258,7 @@
         "other": [["shown"], " trådar med pull request"]
       }
     ]
-  ]
+  ],
+  "41c31c6ea26aba37": "Organisera",
+  "cdba86ce40c29852": "Lämna över"
 }

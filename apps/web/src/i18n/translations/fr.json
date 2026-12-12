@@ -1,19 +1,4 @@
 {
-  "58340a699c9ec941": "Discussion annexe",
-  "80b5e637e4e2b99b": "Les commentaires doivent être rattachés à une ligne du diff.",
-  "ee478f4526b4ca8f": "Fil",
-  "e059497cb4d3306a": ["Fil sur ", ["machine"]],
-  "921d084f1108785b": "Machine",
-  "246f4ced8ab2303e": "Récupérer la branche de base",
-  "3086508951da85a5": "Extraire les fichiers",
-  "fcf990eb937638a9": "Initialiser les sous-modules",
-  "42b05b340a956216": "Exécuter le script de configuration",
-  "aeeabf2cdf4cabc9": "Démarrer l’agent",
-  "c3190af064a382a4": "Arrêté par l'utilisateur",
-  "0d152217ba893473": "Arrêté par le fournisseur",
-  "85d9772349b69d25": "Connexion",
-  "24356fad345e8d70": "Décompte des objets",
-  "e737c118a8c08369": "Réception des objets",
   "8dab85e829063e6c": "Tâches du projet",
   "d9177524e199af61": "Commencer ici",
   "e2409a74e480d0c1": "Bloquée",
@@ -75,6 +60,21 @@
   "4b913c7d6bac5048": "Ajouter une tâche",
   "bb40e205f0a557e0": "Tout est terminé. Ajoutez la prochaine tâche ci-dessous.",
   "c115bc22cac35df9": "Aucune tâche. Ajoutez-en une ou demandez à un agent de décomposer le prochain objectif en tâches.",
+  "58340a699c9ec941": "Discussion annexe",
+  "80b5e637e4e2b99b": "Les commentaires doivent être rattachés à une ligne du diff.",
+  "ee478f4526b4ca8f": "Fil",
+  "e059497cb4d3306a": ["Fil sur ", ["machine"]],
+  "921d084f1108785b": "Machine",
+  "246f4ced8ab2303e": "Récupérer la branche de base",
+  "3086508951da85a5": "Extraire les fichiers",
+  "fcf990eb937638a9": "Initialiser les sous-modules",
+  "42b05b340a956216": "Exécuter le script de configuration",
+  "aeeabf2cdf4cabc9": "Démarrer l’agent",
+  "c3190af064a382a4": "Arrêté par l'utilisateur",
+  "0d152217ba893473": "Arrêté par le fournisseur",
+  "85d9772349b69d25": "Connexion",
+  "24356fad345e8d70": "Décompte des objets",
+  "e737c118a8c08369": "Réception des objets",
   "ece7c59acc26a52f": "Résolution des deltas",
   "72ff7998c0bc5796": "Extraction des fichiers",
   "f999afca00c8768e": "Bloqué",
@@ -3718,7 +3718,6 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " j"],
   "99176868269d7231": "Plus",
-  "d45dc451f6f567a2": "Organiser",
   "768276567a03861e": "Clore",
   "9d8419ae066f8832": "Réordonner",
   "a0e3354bdf2fe7d5": "Épingler",
@@ -8601,6 +8600,7 @@
   "2015dc02d7941a79": "Capture d’écran indisponible",
   "2011a2b6ad6ad620": [["label"], ". Afficher les détails"],
   "235efc13ab0959f1": ["Ouvrir ", ["kind"], " ", ["label"], " : ", ["title"]],
+  "da60b023e109ece8": ["Image jointe, ", ["name"], ", ", ["size"], ", ", ["status"]],
   "d8b012879dd4aea8": ["Image jointe, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Contexte indisponible, ", ["label"]],
   "37f1cbba3275d771": "Cette installation utilise la bonne architecture.",
@@ -9481,6 +9481,9 @@
   "392f151cfaf9c7cc": "Enter pour enregistrer le commentaire de la citation ; Command/Ctrl+Enter pour enregistrer et envoyer ; Shift+Enter pour une nouvelle ligne.",
   "719979312f837062": "Ajoutez un commentaire facultatif...",
   "5faaba2f94d48413": "Raccourcir le commentaire",
+  "49e356fb6a8bc6f1": ["Enregistrer dans le brouillon (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Enregistrer et envoyer (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Envoyer",
   "3c8a9de1773bb67a": "Abandonner votre commentaire ?",
   "abac141768d80661": "Continuer la modification",
   "55ea4384a5bea291": "Enregistrer",
@@ -16066,16 +16069,7 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "seconde",
-        "other": "secondes"
-      }
-    ]
-  ],
+  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
@@ -17526,6 +17520,7 @@
   "ea0324bb5ddefc34": "Discussion : nouvelle en local",
   "a12ba346e38de964": "Discussion : nouvelle sans projet",
   "9885c51393e9dc11": "Discussion : rechercher",
+  "5e8bbccb58ddd7fe": "Discussion : citer la sélection",
   "8d71d280ab32e12a": "Éditeur : ouvrir le favori",
   "7966c09e415a4f70": "Sélecteur de modèle : afficher/masquer",
   "3f1877579ffd92cf": "Sélecteur de modèle : fournisseur précédent",
@@ -23529,5 +23524,7 @@
         "other": [["shown"], " fils avec une pull request"]
       }
     ]
-  ]
+  ],
+  "41c31c6ea26aba37": "Organiser",
+  "cdba86ce40c29852": "Transférer"
 }
