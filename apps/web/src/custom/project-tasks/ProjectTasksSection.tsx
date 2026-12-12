@@ -81,6 +81,7 @@ import {
   sortTasks,
   type TasksLayout,
 } from "./sections";
+import { ForgeTools, forgePrompt, StageIcon, taskDetails, useForgePreferences } from "./ForgeTools";
 import { PROJECT_TASKS_TEXT_CLASS } from "./styles";
 import { useProjectTasks } from "./useProjectTasks";
 import {
@@ -93,7 +94,7 @@ import {
   type TaskStatus,
 } from "./taskFile";
 
-export const PROJECT_TASKS_LIST_ATTRIBUTE = "data-thread-project-tasks-list";
+const PROJECT_TASKS_LIST_ATTRIBUTE = "data-thread-project-tasks-list";
 
 const NO_COLLAPSED: ReadonlyArray<string> = [];
 const COLLAPSED_SCHEMA = Schema.Array(Schema.String);
@@ -193,6 +194,7 @@ function DropLine(props: { readonly after: boolean }) {
 interface TaskActions {
   readonly cycle: (task: ProjectTask) => void;
   readonly start: (task: ProjectTask, mode: "local" | "worktree") => void;
+  readonly forge: (task: ProjectTask) => void;
   readonly sendHere: (task: ProjectTask) => void;
   readonly check: (task: ProjectTask) => void;
   readonly copy: (task: ProjectTask) => void;
@@ -238,6 +240,7 @@ function TaskRow(props: {
     done: gt`Done`,
     archived: gt`Archived`,
   }[task.status];
+  const details = taskDetails(task);
   const updated = task.updatedAt ? formatRelativeTimeLabel(task.updatedAt) : "";
   const prUrl = actions.prUrl(task);
   const startable = task.status !== "done" && task.status !== "archived";
@@ -261,10 +264,14 @@ function TaskRow(props: {
         <button
           type="button"
           className="relative mt-[3px] shrink-0 cursor-pointer rounded-full outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          aria-label={gt`${{ status: statusLabel }}. Change status`}
+          aria-label={gt`${{ status: details.stage ?? statusLabel }}. Change status`}
           onClick={() => actions.cycle(task)}
         >
-          <StatusDot status={task.status} />
+          {details.stage === "reviewing" || details.stage === "verifying" ? (
+            <StageIcon stage={details.stage} />
+          ) : (
+            <StatusDot status={task.status} />
+          )}
         </button>
         <button
           type="button"
@@ -315,6 +322,21 @@ function TaskRow(props: {
               {task.updatedBy ? ` · ${task.updatedBy}` : ""}
               {updated ? `, ${updated}` : ""}
             </div>
+            <div className="wrap-anywhere">
+              {details.stage ? (
+                <div>
+                  {details.stage.replaceAll("_", " ")}
+                  {details.model ? ` · ${details.model}` : ""}
+                </div>
+              ) : null}
+              {details.dependencies ? (
+                <div>{gt`Depends on ${{ tasks: details.dependencies }}`}</div>
+              ) : null}
+              {details.review ? <div>{gt`Review · ${{ result: details.review }}`}</div> : null}
+              {details.verification ? (
+                <div>{gt`Verification · ${{ result: details.verification }}`}</div>
+              ) : null}
+            </div>
             {hasThread ? (
               <button
                 type="button"
@@ -339,7 +361,18 @@ function TaskRow(props: {
               )
             ) : null}
           </div>
-          <div className="flex items-center gap-1 pt-0.5">
+          {task.status === "todo" ? (
+            <div>
+              <ThreadDetailsControl
+                size="xs"
+                variant="ghost"
+                part="meta"
+                tone="primary"
+                onClick={() => actions.forge(task)}
+              >{gt`Start with Forge`}</ThreadDetailsControl>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-1 pt-0.5">
             {startable || hasThread ? (
               <ThreadDetailsControl
                 size="xs"
@@ -514,6 +547,7 @@ function SectionGroup(props: {
   readonly openCount: number;
   readonly runningCount: number;
   readonly showHeader: boolean;
+  readonly draggingTask: boolean;
   readonly collapsed: boolean;
   readonly renaming: boolean;
   readonly first: boolean;
@@ -533,27 +567,25 @@ function SectionGroup(props: {
   const gt = useGT();
   const id = `section:${props.section}`;
   const data = { kind: "section", section: props.section };
-  const drop = useDroppable({ id, data });
+  const { setNodeRef: dropRef, isOver } = useDroppable({ id, data });
   // Named sections drag by their header; "No section" always stays last.
-  const drag = useDraggable({ id, data, disabled: props.section === "" || props.renaming });
+  const {
+    setNodeRef: dragRef,
+    listeners,
+    isDragging,
+  } = useDraggable({ id, data, disabled: props.section === "" || props.renaming });
   const named = props.onRename !== null;
   return (
     <div
-      ref={drop.setNodeRef}
+      ref={dropRef}
       className={cn(
         "relative rounded-lg pb-1",
-        drop.isOver &&
-          drop.active?.data.current?.kind === "task" &&
-          "bg-black/[0.035] dark:bg-white/[0.06]",
-        drag.isDragging && "opacity-40",
+        isOver && props.draggingTask && "bg-black/[0.035] dark:bg-white/[0.06]",
+        isDragging && "opacity-40",
       )}
     >
       {props.showHeader ? (
-        <div
-          ref={drag.setNodeRef}
-          {...drag.listeners}
-          className="group/section flex min-w-0 items-center pr-1"
-        >
+        <div ref={dragRef} {...listeners} className="group/section flex min-w-0 items-center pr-1">
           {props.renaming ? (
             <div className="min-w-0 flex-1">
               <NameInput
@@ -592,7 +624,7 @@ function SectionGroup(props: {
             </button>
           )}
           {props.renaming ? null : (
-            <span className="flex opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 has-data-popup-open:opacity-100">
+            <span className="flex w-0 shrink-0 opacity-0 group-hover/section:w-auto group-hover/section:opacity-100 focus-within:w-auto focus-within:opacity-100 has-data-popup-open:w-auto has-data-popup-open:opacity-100 overflow-hidden">
               <ThreadDetailsControl
                 size="icon-xs"
                 variant="ghost"
@@ -672,6 +704,7 @@ export function ProjectTasksSection(props: {
   const navigate = useNavigate();
   const { project, root, data, loading, pending, refresh, briefPath, prUrl, contextText } =
     useProjectTasks(props.environmentId, props.projectId);
+  const [preferences, changePreferences] = useForgePreferences(props.environmentId, root);
   const writeProjectFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const handleNewThread = useNewThreadHandler();
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -736,7 +769,23 @@ export function ProjectTasksSection(props: {
       serializeTask(task, { ...changes, updated: new Date().toISOString(), updated_by: "user" }),
     );
 
+  const draftForge = (request: string) => {
+    const store = useComposerDraftStore.getState();
+    if (store.getComposerDraft(props.composerDraftTarget)?.prompt.trim()) {
+      toastManager.add({
+        type: "error",
+        title: gt`Finish or clear your draft before adding a Forge request`,
+      });
+      return;
+    }
+    store.setPrompt(props.composerDraftTarget, forgePrompt(request, preferences));
+    props.onComposerFocusRequest();
+  };
   const actions: TaskActions = {
+    forge: (task) =>
+      draftForge(
+        `Work on this task in this thread. Read the current brief first: ${briefPath(task)}`,
+      ),
     prUrl,
     cycle: (task) => {
       const index = TASK_STATUSES.indexOf(task.status as (typeof TASK_STATUSES)[number]);
@@ -1013,7 +1062,7 @@ export function ProjectTasksSection(props: {
             onDragEnd={onDragEnd}
             onDragCancel={endDrag}
           >
-            <div {...{ [PROJECT_TASKS_LIST_ATTRIBUTE]: "" }} className="max-h-96 overflow-y-auto">
+            <div {...{ [PROJECT_TASKS_LIST_ATTRIBUTE]: "" }}>
               {groups.map((section) => {
                 const items = shown.filter((task) => sectionOf(task) === section);
                 const inSection = tasks.filter((task) => sectionOf(task) === section);
@@ -1033,6 +1082,7 @@ export function ProjectTasksSection(props: {
                       ).length
                     }
                     showHeader={hasSections}
+                    draggingTask={dragging?.kind === "task"}
                     collapsed={hasSections && collapsed.includes(section)}
                     renaming={renaming !== null && renaming === section}
                     first={index <= 0}
@@ -1126,13 +1176,21 @@ export function ProjectTasksSection(props: {
             onCancel={() => setAddingSection(false)}
           />
         ) : null}
-        <NameInput
-          label={gt`Add task`}
-          icon={<PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />}
-          onSubmit={(title) =>
-            addTask(title, shown.find((task) => task.status !== "done")?.phase ?? null)
-          }
-        />
+        <ForgeTools
+          tasks={tasks}
+          preferences={preferences}
+          change={changePreferences}
+          environmentId={props.environmentId}
+          draft={draftForge}
+        >
+          <NameInput
+            label={gt`Add task`}
+            icon={<PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />}
+            onSubmit={(title) =>
+              addTask(title, shown.find((task) => task.status !== "done")?.phase ?? null)
+            }
+          />
+        </ForgeTools>
       </div>
     </ThreadDetailsSection>
   );

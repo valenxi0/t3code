@@ -71,7 +71,7 @@ function firstParagraph(body: string): string {
   return "";
 }
 
-export function slugOf(path: string): string {
+function slugOf(path: string): string {
   const name = path.split("/").pop() ?? path;
   return name.replace(/\.md$/i, "");
 }
